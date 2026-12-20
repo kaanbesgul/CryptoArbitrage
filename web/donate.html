@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Donate · Crypto Arbitrage</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+  <script src="assets/common.js" defer></script>
+</head>
+<body>
+  <header id="site-header"></header>
+  <main class="prose">
+    <h1>Donate and referral links</h1>
+    <p class="muted">The site is free. If it helped you, you can support it with a donation. Always check the network before you send.</p>
+
+    <div class="address">
+      <span class="network">BEP20 and ERC20</span>
+      <code>0x060450100cb6126d349a853ffb74c6fc0ae6ea04</code>
+      <button class="copy" type="button">Copy</button>
+    </div>
+    <div class="address">
+      <span class="network">TRC20</span>
+      <code>TVbBgmycHEJc8JgrYFsf1e2pHF9iLRMzQ7</code>
+      <button class="copy" type="button">Copy</button>
+    </div>
+    <div class="address">
+      <span class="network">Solana</span>
+      <code>E9jhYaEFi4UtzdJDFWx7BoV4THs97RxJFLieYQgjWnoH</code>
+      <button class="copy" type="button">Copy</button>
+    </div>
+    <div class="address">
+      <span class="network">IOTA, my favourite coin</span>
+      <code>iota1qpr8ryyn8ed7jwtnds8t4qgg8mrsd5yw385vykjqw5kfnu7qxxkkwrw8g4j</code>
+      <button class="copy" type="button">Copy</button>
+    </div>
+
+    <h2>Referral</h2>
+    <div class="referral">
+      <img src="assets/img/binance.png" alt="Binance">
+      <div>
+        <b>Binance</b><br>
+        <a href="https://accounts.binance.com/register?ref=52456728" rel="noopener">accounts.binance.com/register?ref=52456728</a>
+      </div>
+    </div>
+  </main>
+  <footer id="site-footer"></footer>
+  <script>
+    document.querySelectorAll(".copy").forEach((button) => {
+      button.addEventListener("click", async () => {
+        const address = button.previousElementSibling.textContent.trim();
+        try {
+          await navigator.clipboard.writeText(address);
+          button.textContent = "Copied";
+        } catch (_) {
+          button.textContent = "Select and copy";
+        }
+        setTimeout(() => { button.textContent = "Copy"; }, 1600);
+      });
+    });
+  </script>
+</body>
+</html>

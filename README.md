@@ -1,0 +1,92 @@
+# Crypto Arbitrage
+
+11 kripto borsasından canlı fiyat okuyup iki tür arbitraj fırsatını gösteren site ve tarayıcı (ccoinarbitrage.com).
+
+- **Spatial (borsalar arası):** Bir coini en ucuz borsada al, en pahalı borsada sat. Her coin için en iyi borsa çifti, iki tarafın taker komisyonu düşülmüş olarak listelenir.
+- **Triangular (üçgen):** Tek borsada üç işlemle başladığın coine geri dön, örneğin USDT → BTC → ETH → USDT. Her borsadaki tüm üçlü döngüler, üç komisyon düşülerek taranır.
+
+**Sadece okur.** Borsaların herkese açık API'lerini kullanır. API anahtarı, hesap veya şifre istemez, alım satım yapmaz.
+
+## Çalıştırma
+
+Python 3.10 veya üstü gerekir.
+
+```bash
+pip install -r requirements.txt
+python -m arbitrage serve
+```
+
+Tarayıcıda `http://127.0.0.1:8000` adresini aç. İlk tarama yaklaşık 30 saniye sürer, çünkü borsaların market listeleri yükleniyor. Sonraki turlar birkaç saniyede biter ve 15 saniyede bir tekrarlanır.
+
+| Komut | Ne yapar |
+|---|---|
+| `python -m arbitrage once` | Bir kez tarar, en iyi sonuçları terminale yazar, JSON dosyalarını günceller |
+| `python -m arbitrage run` | Sürekli tarar ve `web/data/*.json` dosyalarını güncel tutar. Web sunucusu açmaz |
+| `python -m arbitrage serve` | Sürekli tarar ve siteyi yerelde yayınlar |
+
+Ayarlar:
+
+| Seçenek | Varsayılan | Açıklama |
+|---|---|---|
+| `--exchanges` | binance,okx,bybit,kucoin,gate,htx,bitget,mexc,bingx,kraken,bitfinex | ccxt borsa kimlikleri, virgülle ayrılır |
+| `--min-volume` | 50000 | Bir marketin hesaba katılması için gereken 24 saatlik USD hacmi |
+| `--fee binance=0.00075` | borsanın standart taker ücreti | Kendi komisyon oranın (VIP, BNB indirimi). Birden fazla kez verilebilir |
+| `--interval` | 15 | İki tarama arasındaki saniye (`run` ve `serve`) |
+| `--out` | `web/data` | JSON dosyalarının yazılacağı klasör |
+| `--host`, `--port` | 127.0.0.1, 8000 | Sadece `serve` için |
+
+## Hesaplama
+
+```
+Spatial:  brüt = satış borsasının bid'i / alış borsasının ask'i − 1
+          net  = bid × (1 − alış komisyonu) × (1 − satış komisyonu) / ask − 1
+
+Üçgen:    her adımda alırken ask, satarken bid kullanılır; her adımdan taker komisyonu düşülür
+          net  = üç adımın kur çarpımı − 1
+```
+
+- Eski sürüm *son işlem fiyatı* kullanıyordu. Bu yüzden alış-satış farkı yüzünden aslında var olmayan fırsatlar görünüyordu. Yeni sürüm gerçekten işlem yapılabilecek bid ve ask fiyatlarını kullanıyor.
+- Çekim ve ağ ücretleri dahil değildir, çünkü coine ve seçilen ağa göre değişir.
+- 24 saatlik hacmi düşük marketler kullanılmaz.
+- Fiyatı diğer borsaların medyanından %25'ten fazla sapan borsa, büyük ihtimalle aynı sembolü kullanan farklı bir token olduğu için dışarıda bırakılır.
+- %15'in üzerindeki spatial farkları ve %3'ün üzerindeki üçgen kârları "şüpheli" olarak işaretlenir. Bu kadar büyük farklar genelde çekimlerin kapalı olduğunu ya da piyasanın durduğunu gösterir.
+
+## Yayına alma
+
+`web/` klasörü tamamen statiktir: PHP, veritabanı veya derleme gerekmez. Tarayıcının `web/data/` içine yazdığı JSON dosyalarını okur.
+
+- **Kendi sunucunda (VPS):** `web/` klasörünü nginx veya Apache ile yayınla. `python -m arbitrage run` komutunu systemd servisi olarak sürekli çalıştır.
+- **Paylaşımlı hostingde:** Sürekli çalışan işlemlere izin verilmiyorsa cron ile her dakika `python -m arbitrage once --out /yol/web/data` çalıştır. `web/.htaccess` dosyası eski `.php` adreslerini yeni sayfalara yönlendirir.
+- Binance ve Bybit ABD IP'lerinden gelen istekleri engeller. Sunucuyu ABD dışında seç.
+
+## Proje yapısı
+
+```
+arbitrage/
+  exchanges.py   ccxt ile borsalardan spot fiyatları okur (bid, ask, hacim, komisyon)
+  spatial.py     borsalar arası en iyi alış/satış çifti
+  triangular.py  borsa içi üçlü döngüler
+  scanner.py     tüm borsaları paralel tarar, JSON yazar, döngüyü yönetir
+  server.py      yerel web sunucusu + arka planda tarayıcı
+  cli.py         komut satırı
+web/
+  index.html, spatial.html, triangular.html, info.html, about.html, donate.html
+  assets/        CSS ve JavaScript (jQuery veya Bootstrap yok)
+  data/          tarayıcının ürettiği JSON dosyaları (git'e girmez)
+tests/           birim testleri (ağ bağlantısı gerektirmez)
+```
+
+## Testler
+
+```bash
+python -m unittest
+```
+
+## Neler değişti (v3)
+
+- Eski koddaki 19 borsanın 13'ü kapanmış ya da API'si değişmişti (AAX, FTX, Liquid, Bittrex, Bithumb Global, Gokumarket ve diğerleri). Spatial sayfasının sütunları AAX verisinden üretildiği için tablo tamamen boş kalıyordu. Borsalar artık ccxt üzerinden okunuyor. Yeni bir borsa eklemek için `--exchanges` listesine adını yazmak yeterli.
+- Eski tarayıcı `run()` fonksiyonunu kendi içinden çağırıyordu ve yaklaşık 2 saat sonra `RecursionError` ile çöküyordu. Yeni sürümde normal bir döngü var ve tek bir borsanın hatası taramayı durdurmuyor.
+- Hesaplamalar alış/satış fiyatı ve komisyon dahil yapılıyor. Hacim filtresi ve yanlış token tespiti eklendi.
+- Üçgen arbitraj artık sadece Binance'in BTC/ETH/BNB üçlüleriyle sınırlı değil: her borsadaki her döngü taranıyor.
+- Site PHP, Bootstrap 4, iki ayrı jQuery sürümü ve lisans gerektiren Font Awesome Pro olmadan yeniden yazıldı. Coin arama, filtreler, borsa seçimi ve sıralama eklendi.
+- Bozuk MetaMask bahşiş butonu kaldırıldı. Adres tırnaksız bir sayı olarak yazıldığı için hassasiyet kaybına uğruyordu.

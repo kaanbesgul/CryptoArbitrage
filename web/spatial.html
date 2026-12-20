@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Spatial Arbitrage · Crypto Arbitrage</title>
+  <meta name="description" content="Live price gaps for the same coin between crypto exchanges, using real bid/ask prices with taker fees included.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+  <script src="assets/common.js" defer></script>
+  <script src="assets/spatial.js" defer></script>
+</head>
+<body>
+  <header id="site-header"></header>
+  <main>
+    <div class="page-head">
+      <div>
+        <h1>Spatial arbitrage</h1>
+        <p class="muted">Buy a coin where it is cheapest, sell it where it is most expensive. Buy price is the <b>ask</b>, sell price is the <b>bid</b>, and both taker fees are already taken off the net spread.</p>
+      </div>
+      <span id="status" class="status"><span class="dot"></span><span>Loading…</span></span>
+    </div>
+
+    <details class="callout">
+      <summary>Before you trade</summary>
+      <ul>
+        <li>Check that <b>deposits and withdrawals are open</b> for the coin on both exchanges. Big gaps usually exist because one side is closed.</li>
+        <li>Make sure it is <b>the same token</b> (same contract and network). Different projects sometimes share a ticker.</li>
+        <li><b>Withdrawal and network fees are not included.</b> Use a cheap network (TRC20, BEP20, Solana…) and compare the fee with your profit.</li>
+        <li>The price can move while your transfer confirms. Look at the 24h volume: thin markets may not fill your order at this price.</li>
+      </ul>
+    </details>
+
+    <div id="empty"><div class="notice">Loading prices…</div></div>
+
+    <div id="content" hidden>
+      <div class="controls">
+        <input id="search" type="search" placeholder="Search a coin, e.g. SOL" aria-label="Search a coin" autocomplete="off">
+        <label>Min net spread
+          <select id="minNet">
+            <option value="-1000">Any</option>
+            <option value="-1">-1%</option>
+            <option value="0">0%</option>
+            <option value="0.5">0.5%</option>
+            <option value="1">1%</option>
+            <option value="2">2%</option>
+            <option value="5">5%</option>
+          </select>
+        </label>
+        <label>Min 24h volume
+          <select id="minVol">
+            <option value="10000">$10K</option>
+            <option value="50000">$50K</option>
+            <option value="100000">$100K</option>
+            <option value="250000">$250K</option>
+            <option value="1000000">$1M</option>
+          </select>
+        </label>
+        <label><input id="hideSuspicious" type="checkbox"> Hide suspicious gaps</label>
+      </div>
+      <div id="chips" class="chips" aria-label="Exchanges"></div>
+      <p id="summary" class="summary"></p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="sortable" data-sort="coin">Coin</th>
+              <th class="left">Buy at (ask)</th>
+              <th class="left">Sell at (bid)</th>
+              <th class="sortable" data-sort="gross">Spread</th>
+              <th class="sortable" data-sort="net">Net after fees</th>
+              <th class="sortable" data-sort="volume" title="The lower 24h volume of the two markets">Min 24h volume</th>
+              <th title="Exchanges listing this coin">Ex.</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <p class="summary" style="margin-top:10px">Click a row to see the coin's price on every exchange.</p>
+    </div>
+  </main>
+  <footer id="site-footer"></footer>
+</body>
+</html>

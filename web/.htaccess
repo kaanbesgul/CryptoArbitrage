@@ -1,0 +1,21 @@
+# Apache / shared hosting: keep the old PHP addresses working.
+DirectoryIndex index.html
+Redirect 301 /main.php /index.html
+Redirect 301 /spatialArbitrage.php /spatial.html
+Redirect 301 /triangularArbitrage2.php /triangular.html
+Redirect 301 /triangularArbitrage.php /triangular.html
+Redirect 301 /generaltips.php /info.html
+Redirect 301 /about-me.php /about.html
+Redirect 301 /donate.php /donate.html
+
+<IfModule mod_headers.c>
+  <FilesMatch "\.json$">
+    Header set Cache-Control "no-store"
+  </FilesMatch>
+</IfModule>
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE application/json text/html text/css text/javascript
+</IfModule>
+<FilesMatch "\.tmp$">
+  Require all denied
+</FilesMatch>

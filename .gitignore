@@ -1,0 +1,18 @@
+# Scanner output (regenerated every scan)
+web/data/*.json
+web/data/*.tmp
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Local Claude Code preview config (machine specific)
+.claude/

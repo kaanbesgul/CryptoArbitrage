@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Crypto Arbitrage · Live price gaps between exchanges</title>
+  <meta name="description" content="Free crypto arbitrage scanner: live spatial and triangular arbitrage on 11 exchanges, using real bid/ask prices with fees included.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+  <script src="assets/common.js" defer></script>
+  <script src="assets/home.js" defer></script>
+</head>
+<body>
+  <header id="site-header"></header>
+  <main>
+    <section class="hero">
+      <h1>Spot price gaps between <span>crypto exchanges</span></h1>
+      <p>Live bid and ask prices from 11 exchanges, with trading fees already taken off. Spatial and triangular arbitrage in one place, free and without an account.</p>
+      <div class="actions">
+        <a class="btn primary" href="spatial.html">Spatial arbitrage</a>
+        <a class="btn" href="triangular.html">Triangular arbitrage</a>
+      </div>
+    </section>
+
+    <div class="page-head" style="margin:28px 0 0">
+      <h2 style="margin:0">Right now</h2>
+      <span id="status" class="status"><span class="dot"></span><span>Loading…</span></span>
+    </div>
+    <div id="live" class="cards" style="margin-top:14px"></div>
+
+    <h2>What is arbitrage?</h2>
+    <div class="grid-2">
+      <div>
+        <p>Arbitrage is making money from the price difference of the same asset in two places. In crypto the same coin often trades at slightly different prices on different exchanges.</p>
+        <p>Investors can make a profit by buying where the coin is cheap and selling where it is expensive, as long as the gap is bigger than the fees and the coin can be moved in time. Read the <a href="info.html">guide</a> before you try.</p>
+      </div>
+      <div class="example">
+        Coin A on Binance &nbsp;= 1.00 $<br>
+        Coin A on Coinbase = 1.05 $<br><br>
+        Buy on Binance, sell on Coinbase<br>
+        <span class="pos">→ 5 % before fees</span>
+      </div>
+    </div>
+
+    <h2>Two ways to arbitrage</h2>
+    <div class="grid-2">
+      <a class="card" href="spatial.html" style="color:inherit">
+        <div class="label">Between exchanges</div>
+        <h3 style="margin:8px 0">Spatial arbitrage</h3>
+        <p class="muted" style="margin:0">Buy a coin on one exchange and sell it on another. The table shows the best pair for every coin, after both taker fees.</p>
+      </a>
+      <a class="card" href="triangular.html" style="color:inherit">
+        <div class="label">Inside one exchange</div>
+        <h3 style="margin:8px 0">Triangular arbitrage</h3>
+        <p class="muted" style="margin:0">Trade through three markets and end up with more of the coin you started with. Every cycle on 11 exchanges is checked.</p>
+      </a>
+    </div>
+
+    <h2>How the numbers are calculated</h2>
+    <ul class="muted">
+      <li>The <b>ask</b> is used when buying and the <b>bid</b> when selling, so the spread is what you could really trade at, not the last traded price.</li>
+      <li>Each exchange's <b>taker fee</b> is taken off. Withdrawal and network fees are not, because they depend on the network you choose.</li>
+      <li>Markets with little <b>24h volume</b> are left out, and prices far away from the other exchanges are flagged as a likely different token.</li>
+    </ul>
+  </main>
+  <footer id="site-footer"></footer>
+</body>
+</html>
