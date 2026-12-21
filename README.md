@@ -51,6 +51,21 @@ Spatial:  brüt = satış borsasının bid'i / alış borsasının ask'i − 1
 - Fiyatı diğer borsaların medyanından %25'ten fazla sapan borsa, büyük ihtimalle aynı sembolü kullanan farklı bir token olduğu için dışarıda bırakılır.
 - %15'in üzerindeki spatial farkları ve %3'ün üzerindeki üçgen kârları "şüpheli" olarak işaretlenir. Bu kadar büyük farklar genelde çekimlerin kapalı olduğunu ya da piyasanın durduğunu gösterir.
 
+## Transfer durumu (yatırma / çekme)
+
+Spatial tablosundaki **Transfer** sütunu, coinin alış borsasından çekilip satış borsasına yatırılıp yatırılamayacağını gösterir:
+
+| Rozet | Anlamı |
+|---|---|
+| ✓ TRC20 | Alış borsasında çekme, satış borsasında yatırma bu ağda açık |
+| ✗ closed | Taraflardan birinde kapalı. Bu çift en iyi fırsat olarak seçilmez |
+| ? unknown | Borsa durumu API anahtarı olmadan paylaşmıyor ya da iki borsanın ağ isimleri eşleşmiyor |
+
+- Durumu herkese açık veren borsalar: KuCoin, Gate, HTX, Bitget, Bitfinex. Durum 5 dakikada bir yenilenir.
+- Binance, OKX, Bybit, MEXC ve BingX bu bilgiyi sadece API anahtarıyla veriyor. Kraken hiç vermiyor. Bu borsalardan geçen rotalar "unknown" görünür.
+- Ağ isimleri borsadan borsaya farklı yazılıyor (`ARBONE` / `ARBITRUM`, `AVAXC-CHAIN` / `AVAXC` gibi). Yaygın olanlar `arbitrage/transfers.py` içinde eşleştiriliyor. Eşleşmeyen bir ağ "kapalı" değil "unknown" sayılır.
+- Sayfadaki filtre: **Any** her çifti gösterir. **Hide closed** varsayılandır ve kapalı rotaları atlar. **Open only** sadece transferi doğrulanmış rotaları gösterir.
+
 ## Yayına alma
 
 `web/` klasörü tamamen statiktir: PHP, veritabanı veya derleme gerekmez. Tarayıcının `web/data/` içine yazdığı JSON dosyalarını okur.
@@ -63,8 +78,9 @@ Spatial:  brüt = satış borsasının bid'i / alış borsasının ask'i − 1
 
 ```
 arbitrage/
-  exchanges.py   ccxt ile borsalardan spot fiyatları okur (bid, ask, hacim, komisyon)
+  exchanges.py   ccxt ile borsalardan spot fiyatları ve yatırma/çekme durumunu okur
   spatial.py     borsalar arası en iyi alış/satış çifti
+  transfers.py   yatırma/çekme durumunu ayrıştırır, iki borsa arasında açık ağı bulur
   triangular.py  borsa içi üçlü döngüler
   scanner.py     tüm borsaları paralel tarar, JSON yazar, döngüyü yönetir
   server.py      yerel web sunucusu + arka planda tarayıcı

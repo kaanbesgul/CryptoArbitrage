@@ -24,7 +24,7 @@
     <details class="callout">
       <summary>Before you trade</summary>
       <ul>
-        <li>Check that <b>deposits and withdrawals are open</b> for the coin on both exchanges. Big gaps usually exist because one side is closed.</li>
+        <li>The <b>Transfer</b> column checks deposits and withdrawals where the exchange publishes them (KuCoin, Gate, HTX, Bitget, Bitfinex). Binance, OKX, Bybit, MEXC, BingX and Kraken only share it with an API key, so routes through them show <b>? unknown</b>: check on the exchange. Big gaps usually exist because one side is closed.</li>
         <li>Make sure it is <b>the same token</b> (same contract and network). Different projects sometimes share a ticker.</li>
         <li><b>Withdrawal and network fees are not included.</b> Use a cheap network (TRC20, BEP20, Solana…) and compare the fee with your profit.</li>
         <li>The price can move while your transfer confirms. Look at the 24h volume: thin markets may not fill your order at this price.</li>
@@ -56,6 +56,13 @@
             <option value="1000000">$1M</option>
           </select>
         </label>
+        <label>Transfer
+          <select id="transfer">
+            <option value="any">Any</option>
+            <option value="notclosed">Hide closed</option>
+            <option value="open">Open only</option>
+          </select>
+        </label>
         <label><input id="hideSuspicious" type="checkbox"> Hide suspicious gaps</label>
       </div>
       <div id="chips" class="chips" aria-label="Exchanges"></div>
@@ -69,14 +76,15 @@
               <th class="left">Sell at (bid)</th>
               <th class="sortable" data-sort="gross">Spread</th>
               <th class="sortable" data-sort="net">Net after fees</th>
-              <th class="sortable" data-sort="volume" title="The lower 24h volume of the two markets">Min 24h volume</th>
-              <th title="Exchanges listing this coin">Ex.</th>
+              <th class="left" title="Can the coin be withdrawn from the buy exchange and deposited on the sell exchange?">Transfer</th>
+              <th class="sortable" data-sort="volume" title="The lower 24h volume of the two markets">24h volume</th>
+              <th title="How many exchanges list this coin">Exchanges</th>
             </tr>
           </thead>
           <tbody id="rows"></tbody>
         </table>
       </div>
-      <p class="summary" style="margin-top:10px">Click a row to see the coin's price on every exchange.</p>
+      <p class="summary" style="margin-top:10px">Click a row to see the coin's price and deposit/withdrawal status on every exchange. Status refreshes every 5 minutes.</p>
     </div>
   </main>
   <footer id="site-footer"></footer>

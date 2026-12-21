@@ -37,6 +37,7 @@ class Config:
     out_dir: Path = WEB_DIR / "data"
     timeout_ms: int = 15_000
     markets_ttl: float = 3600.0
+    transfers_ttl: float = 300.0      # deposit/withdrawal status is refreshed this often
 
 
 def _now_iso() -> str:
@@ -76,6 +77,7 @@ class Scanner:
                 ExchangeClient(
                     ex, fee_override=config.fee_overrides.get(ex),
                     timeout_ms=config.timeout_ms, markets_ttl=config.markets_ttl,
+                    transfers_ttl=config.transfers_ttl,
                 )
                 for ex in config.exchanges
             ]
@@ -90,26 +92,37 @@ class Scanner:
         except Exception as exc:  # one broken exchange must not stop the others
             quotes, error = [], f"{type(exc).__name__}: {exc}"[:200]
             log.warning("%s failed: %s", client.name, error)
+        transfers = None
+        fetch_transfers = getattr(client, "fetch_transfers", None)
+        if error is None and fetch_transfers is not None:
+            try:
+                transfers = fetch_transfers()
+            except Exception as exc:  # prices still count without the transfer status
+                transfers = getattr(client, "transfers", None)
+                log.warning("%s transfer status failed: %s", client.name, f"{type(exc).__name__}: {exc}"[:200])
         status = {
             "id": client.id, "name": client.name, "ok": error is None, "error": error,
             "markets": len(quotes), "latency_ms": round((time.monotonic() - started) * 1000),
+            "transfers": transfers is not None,
         }
-        return quotes, status
+        return quotes, transfers, status
 
     def scan_once(self) -> dict:
         cfg = self.config
         started = time.monotonic()
         results = list(self._pool.map(self._fetch, self.clients))
-        all_quotes = [q for quotes, _ in results for q in quotes]
-        statuses = [status for _, status in results]
+        all_quotes = [q for quotes, _, _ in results for q in quotes]
+        statuses = [status for _, _, status in results]
+        transfers = {status["id"]: t for _, t, status in results if t is not None}
 
         spatial = find_spatial(
             all_quotes, quote=cfg.quote, min_volume=cfg.min_volume,
             list_min_volume=cfg.list_min_volume, outlier_pct=cfg.outlier_pct,
             suspicious_pct=cfg.suspicious_pct, max_book_pct=cfg.max_book_pct,
+            transfers=transfers,
         )
         triangular = []
-        for (quotes, status) in results:
+        for quotes, _, status in results:
             if not status["ok"]:
                 continue
             cycles, checked = find_triangles(

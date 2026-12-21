@@ -12,10 +12,28 @@
     minNet: CA.store.get("spatial.minNet", 0),
     minVol: CA.store.get("spatial.minVol", 50000),
     hideSuspicious: CA.store.get("spatial.hideSuspicious", true),
+    transferMode: CA.store.get("spatial.transfer", "notclosed"),  // any | notclosed | open
     sort: CA.store.get("spatial.sort", { key: "net", dir: -1 }),
     search: "",
     open: new Set(),
   };
+
+  // Same rules as transfer_route() in arbitrage/transfers.py.
+  // A status is {dep: [networks], wd: [networks]}, "*" = open on an unnamed network.
+  function transferRoute(buy, sell) {
+    if (buy && !buy.wd.length) return { state: "closed", reason: "withdraw" };
+    if (sell && !sell.dep.length) return { state: "closed", reason: "deposit" };
+    if (!buy || !sell) return { state: "unknown", reason: "no-data" };
+    if (buy.wd.includes("*") || sell.dep.includes("*")) return { state: "open", networks: [] };
+    const common = buy.wd.filter((n) => sell.dep.includes(n)).sort();
+    return common.length ? { state: "open", networks: common } : { state: "unknown", reason: "network" };
+  }
+
+  function routeAllowed(route) {
+    if (state.transferMode === "open") return route.state === "open";
+    if (state.transferMode === "notclosed") return route.state !== "closed";
+    return true;
+  }
 
   // Same formula as arbitrage/spatial.py: buy at the ask, sell at the bid, pay both taker fees.
   function bestPair(prices) {
@@ -26,16 +44,55 @@
       for (const [sellEx, sell] of usable) {
         if (buyEx === sellEx) continue;
         const net = (sell.bid * (1 - buy.fee) * (1 - sell.fee)) / buy.ask - 1;
-        if (!best || net > best.net) {
-          best = {
-            buyEx, sellEx, ask: buy.ask, bid: sell.bid, net,
-            gross: sell.bid / buy.ask - 1,
-            volume: Math.min(buy.volume, sell.volume),
-          };
-        }
+        if (best && net <= best.net) continue;
+        const route = transferRoute(buy.transfer, sell.transfer);
+        if (!routeAllowed(route)) continue;
+        best = {
+          buyEx, sellEx, ask: buy.ask, bid: sell.bid, net, route,
+          gross: sell.bid / buy.ask - 1,
+          volume: Math.min(buy.volume, sell.volume),
+        };
       }
     }
     return best;
+  }
+
+  const name = (ex) => state.names[ex] || ex;
+
+  function shortList(networks) {
+    if (!networks.length) return "";
+    return networks.slice(0, 2).join(", ") + (networks.length > 2 ? " +" + (networks.length - 2) : "");
+  }
+
+  function routeHTML(o, best) {
+    const route = best.route;
+    if (route.state === "open") {
+      const title = `Withdraw from ${name(best.buyEx)}, deposit on ${name(best.sellEx)}` +
+        (route.networks.length ? ` via ${route.networks.join(", ")}` : " (the exchange does not name the network)");
+      return `<span class="tag ok" title="${CA.esc(title)}">✓ ${CA.esc(shortList(route.networks) || "open")}</span>`;
+    }
+    if (route.state === "closed") {
+      const title = route.reason === "withdraw"
+        ? `Withdrawals of ${o.base} are closed on ${name(best.buyEx)}`
+        : `Deposits of ${o.base} are closed on ${name(best.sellEx)}`;
+      return `<span class="tag bad" title="${CA.esc(title)}">✗ closed</span>`;
+    }
+    let title;
+    if (route.reason === "network") {
+      title = `Both sides are open, but on differently named networks (${o.prices[best.buyEx].transfer.wd.join(", ")} → ` +
+        `${o.prices[best.sellEx].transfer.dep.join(", ")}). Check that they are the same chain.`;
+    } else {
+      const missing = [best.buyEx, best.sellEx].filter((ex) => !o.prices[ex].transfer).map(name);
+      title = `${missing.join(" and ")} ${missing.length > 1 ? "do" : "does"} not publish deposit/withdrawal status without an API key. Check on the exchange.`;
+    }
+    return `<span class="tag" title="${CA.esc(title)}">? unknown</span>`;
+  }
+
+  function sideHTML(networks) {
+    if (!networks) return '<span class="muted" title="This exchange does not publish it">–</span>';
+    if (!networks.length) return '<span class="neg">✗ closed</span>';
+    const named = networks.filter((n) => n !== "*");
+    return `<span class="pos" title="${CA.esc(named.join(", ") || "Open, network not listed")}">✓</span> <span class="muted">${CA.esc(shortList(named))}</span>`;
   }
 
   const SORTERS = {
@@ -69,15 +126,18 @@
         else if (p.wide) { note = '<span class="tag warn" title="The bid/ask gap on this exchange is very wide: the order book is nearly empty">thin order book</span>'; dim = true; }
         else if (p.volume < state.minVol) { note = '<span class="tag">low volume</span>'; dim = true; }
         return `<tr class="${dim ? "dim" : ""}">
-          <td>${CA.esc(state.names[ex] || ex)}</td>
+          <td>${CA.esc(name(ex))}</td>
           <td class="num">${CA.price(p.bid)}</td>
           <td class="num">${CA.price(p.ask)}</td>
           <td class="num">${CA.usd(p.volume)}</td>
           <td class="num">${(p.fee * 100).toFixed(2)}%</td>
+          <td class="left">${sideHTML(p.transfer && p.transfer.dep)}</td>
+          <td class="left">${sideHTML(p.transfer && p.transfer.wd)}</td>
           <td class="left">${note}</td></tr>`;
       }).join("");
     return `<table class="subtable"><thead><tr>
-      <th>Exchange</th><th>Bid (sell)</th><th>Ask (buy)</th><th>24h volume</th><th>Taker fee</th><th class="left"></th>
+      <th>Exchange</th><th>Bid (sell)</th><th>Ask (buy)</th><th>24h volume</th><th>Taker fee</th>
+      <th class="left">Deposit</th><th class="left">Withdraw</th><th class="left"></th>
       </tr></thead><tbody>${rows}</tbody></table>`;
   }
 
@@ -121,8 +181,8 @@
     });
 
     if (!shown.length) {
-      $("#rows").innerHTML = `<tr><td colspan="7" class="muted" style="text-align:center;padding:28px">
-        ${query ? "No coin matches “" + CA.esc(state.search) + "”." : "Nothing passes the filters right now. Try a lower minimum net spread or volume."}</td></tr>`;
+      $("#rows").innerHTML = `<tr><td colspan="8" class="muted" style="text-align:center;padding:28px">
+        ${query ? "No coin matches “" + CA.esc(state.search) + "”." : "Nothing passes the filters right now. Try a lower minimum net spread or volume, or allow unknown transfers."}</td></tr>`;
       return;
     }
 
@@ -130,16 +190,17 @@
       const open = state.open.has(o.base);
       const base = CA.esc(o.base);
       const cells = best
-        ? `<td class="left"><span class="ex buy">${CA.esc(state.names[best.buyEx] || best.buyEx)}</span> <span class="num">${CA.price(best.ask)}</span></td>
-           <td class="left"><span class="ex sell">${CA.esc(state.names[best.sellEx] || best.sellEx)}</span> <span class="num">${CA.price(best.bid)}</span></td>
+        ? `<td class="left"><span class="ex buy">${CA.esc(name(best.buyEx))}</span> <span class="num">${CA.price(best.ask)}</span></td>
+           <td class="left"><span class="ex sell">${CA.esc(name(best.sellEx))}</span> <span class="num">${CA.price(best.bid)}</span></td>
            <td class="num">${CA.pct(best.gross * 100)}</td>
            <td class="num ${CA.signClass(best.net)}"><b>${CA.pct(best.net * 100)}</b>${best.suspicious ? ' <span class="tag warn" title="A gap this big is usually a different token with the same ticker, or closed withdrawals">check</span>' : ""}</td>
+           <td class="left">${routeHTML(o, best)}</td>
            <td class="num">${CA.usd(best.volume)}</td>`
-        : `<td colspan="5" class="muted" style="text-align:center">Not enough liquid exchanges with the current filters</td>`;
+        : `<td colspan="6" class="muted" style="text-align:center">No usable exchange pair with the current filters</td>`;
       return `<tr class="row${open ? " open" : ""}" data-coin="${base}">
           <td><span class="toggle">›</span> <span class="coin">${base}</span></td>${cells}
           <td class="muted num">${Object.keys(o.prices).length}</td></tr>` +
-        (open ? `<tr class="detail"><td colspan="7">${detailHTML(o, best)}</td></tr>` : "");
+        (open ? `<tr class="detail"><td colspan="8">${detailHTML(o, best)}</td></tr>` : "");
     }).join("");
   }
 
@@ -163,6 +224,12 @@
     $("#minNet").value = String(state.minNet);
     $("#minVol").value = String(state.minVol);
     $("#hideSuspicious").checked = state.hideSuspicious;
+    $("#transfer").value = state.transferMode;
+    $("#transfer").addEventListener("change", (e) => {
+      state.transferMode = e.target.value;
+      CA.store.set("spatial.transfer", state.transferMode);
+      render();
+    });
 
     $("#search").addEventListener("input", (e) => { state.search = e.target.value; render(); });
     $("#minNet").addEventListener("change", (e) => {

@@ -64,6 +64,30 @@ class FindSpatialTest(unittest.TestCase):
         self.assertNotEqual(cc["buy"]["exchange"], "a")
         self.assertLess(cc["net_pct"], 0)
 
+    def test_skips_pair_that_cannot_be_transferred(self):
+        quotes = [
+            q("a", "X", "USDT", 0.99, 1.00),   # cheapest, but withdrawals closed
+            q("b", "X", "USDT", 1.00, 1.01),
+            q("c", "X", "USDT", 1.05, 1.06),
+        ]
+        transfers = {
+            "a": {"X": {"dep": ["ERC20"], "wd": []}},
+            "c": {"X": {"dep": ["ERC20"], "wd": ["ERC20"]}},
+        }
+        x = find_spatial(quotes, transfers=transfers)[0]
+        self.assertEqual((x["buy"]["exchange"], x["sell"]["exchange"]), ("b", "c"))
+        self.assertEqual(x["transfer"], {"state": "unknown", "reason": "no-data"})
+        self.assertEqual(x["prices"]["a"]["transfer"], {"dep": ["ERC20"], "wd": []})
+        self.assertNotIn("transfer", x["prices"]["b"])
+
+    def test_open_route_lists_the_common_network(self):
+        transfers = {
+            "a": {"X": {"dep": [], "wd": ["BEP20", "TRC20"]}},
+            "b": {"X": {"dep": ["TRC20"], "wd": []}},
+        }
+        x = find_spatial([q("a", "X", "USDT", 0.99, 1.0), q("b", "X", "USDT", 1.02, 1.03)], transfers=transfers)[0]
+        self.assertEqual(x["transfer"], {"state": "open", "networks": ["TRC20"]})
+
     def test_huge_gap_between_two_exchanges_is_flagged(self):
         result = find_spatial([q("a", "X", "USDT", 1.0, 1.0), q("b", "X", "USDT", 1.3, 1.3)], suspicious_pct=15)
         self.assertTrue(result[0]["suspicious"])

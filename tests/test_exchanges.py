@@ -47,6 +47,15 @@ class FakeApi:
     def fetch_tickers(self):
         return {s: {"bid": 1.0, "ask": 1.01, "quoteVolume": 1e6} for s in self.markets}
 
+    currencies_calls = 0
+    currencies = {"BTC": {"networks": {"BTC": {"deposit": True, "withdraw": False}}}}
+
+    def fetch_currencies(self):
+        self.currencies_calls += 1
+        if isinstance(self.currencies, Exception):
+            raise self.currencies
+        return self.currencies
+
 
 class ClientTest(unittest.TestCase):
     def test_uses_active_spot_markets_and_caches_them(self):
@@ -56,6 +65,29 @@ class ClientTest(unittest.TestCase):
         self.assertEqual([q.symbol for q in first], ["BTC/USDT"])
         self.assertEqual(first[0].fee, 0.0015)
         self.assertEqual(client.api.loads, 1)
+
+    def test_transfer_status_is_cached(self):
+        client = ExchangeClient("fake", factory=FakeApi, transfers_ttl=300)
+        self.assertEqual(client.fetch_transfers(), {"BTC": {"dep": ["BTC"], "wd": []}})
+        client.fetch_transfers()
+        self.assertEqual(client.api.currencies_calls, 1)
+        self.assertTrue(client.transfers_published)
+
+    def test_exchange_without_public_status_is_asked_once(self):
+        client = ExchangeClient("fake", factory=FakeApi, transfers_ttl=0)
+        client.api.currencies = {}
+        self.assertIsNone(client.fetch_transfers())
+        self.assertIsNone(client.fetch_transfers())
+        self.assertEqual(client.api.currencies_calls, 1)
+        self.assertFalse(client.transfers_published)
+
+    def test_error_keeps_last_status(self):
+        client = ExchangeClient("fake", factory=FakeApi, transfers_ttl=0)
+        first = client.fetch_transfers()
+        client.api.currencies = TimeoutError("slow")
+        with self.assertRaises(TimeoutError):
+            client.fetch_transfers()
+        self.assertEqual(client.transfers, first)
 
     def test_unknown_exchange_gives_clear_error(self):
         try:

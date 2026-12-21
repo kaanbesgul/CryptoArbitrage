@@ -3,15 +3,17 @@
 Uses the ask (what you pay when you buy) on the buy side and the bid (what
 you get when you sell) on the sell side, and takes both taker fees off.
 Withdrawal and network fees are not included: they depend on the coin and
-the network you pick.
+the network you pick. Where the exchanges publish it, the deposit/withdrawal
+status is checked too, and pairs that can't transfer are skipped.
 """
 from __future__ import annotations
 
 from collections import defaultdict
 from statistics import median
-from typing import Iterable, Mapping
+from typing import Callable, Iterable, Mapping
 
 from .models import USD_STABLES, Quote
+from .transfers import transfer_route
 
 
 def net_return(ask: float, buy_fee: float, bid: float, sell_fee: float) -> float:
@@ -42,12 +44,18 @@ def wide_books(quotes: Mapping[str, Quote], max_book_pct: float) -> set[str]:
     return {ex for ex, q in quotes.items() if (q.ask - q.bid) / q.mid > limit}
 
 
-def best_pair(quotes: Mapping[str, Quote]) -> tuple[Quote, Quote, float] | None:
-    """The (buy, sell) pair on two different exchanges with the highest net return."""
+def best_pair(
+    quotes: Mapping[str, Quote],
+    allowed: Callable[[Quote, Quote], bool] | None = None,
+) -> tuple[Quote, Quote, float] | None:
+    """The (buy, sell) pair on two different exchanges with the highest net return.
+
+    `allowed(buy, sell)` can rule pairs out, e.g. when the coin can't be transferred.
+    """
     best = None
     for buy in quotes.values():
         for sell in quotes.values():
-            if buy.exchange == sell.exchange:
+            if buy.exchange == sell.exchange or (allowed and not allowed(buy, sell)):
                 continue
             net = net_return(buy.ask, buy.fee, sell.bid, sell.fee)
             if best is None or net > best[2]:
@@ -63,12 +71,15 @@ def find_spatial(
     outlier_pct: float = 25.0,
     suspicious_pct: float = 15.0,
     max_book_pct: float = 5.0,
+    transfers: Mapping[str, Mapping[str, dict]] | None = None,
 ) -> list[dict]:
     """Rank coins by the best net spread between exchanges.
 
     min_volume: 24h volume (in `quote`) a market needs to be used for the best pair.
     list_min_volume: markets below this are left out of the result entirely.
     max_book_pct: markets whose own bid/ask gap is wider than this are not used.
+    transfers: {exchange: {coin: status}} from transfers.parse_currencies. Pairs
+    whose transfer is known to be closed are skipped.
     Coins whose best gross spread is above `suspicious_pct` are flagged: such
     gaps are almost always a ticker clash or closed withdrawals, not free money.
     """
@@ -87,7 +98,12 @@ def find_spatial(
             ex: q for ex, q in per_exchange.items()
             if ex not in outliers and ex not in wide and q.volume_quote >= min_volume
         }
-        pair = best_pair(usable)
+        status = {ex: (transfers or {}).get(ex, {}).get(base) for ex in per_exchange}
+
+        def transferable(buy: Quote, sell: Quote) -> bool:
+            return transfer_route(status[buy.exchange], status[sell.exchange])["state"] != "closed"
+
+        pair = best_pair(usable, transferable)
         entry = {
             "base": base,
             "prices": {
@@ -95,11 +111,12 @@ def find_spatial(
                     "bid": q.bid, "ask": q.ask, "volume": round(q.volume_quote), "fee": q.fee,
                     **({"outlier": True} if ex in outliers else {}),
                     **({"wide": True} if ex in wide else {}),
+                    **({"transfer": status[ex]} if status[ex] is not None else {}),
                 }
                 for ex, q in sorted(per_exchange.items())
             },
             "buy": None, "sell": None, "gross_pct": None, "net_pct": None,
-            "suspicious": False,
+            "suspicious": False, "transfer": None,
         }
         if pair:
             buy, sell, net = pair
@@ -110,6 +127,7 @@ def find_spatial(
                 gross_pct=gross * 100,
                 net_pct=net * 100,
                 suspicious=gross * 100 > suspicious_pct,
+                transfer=transfer_route(status[buy.exchange], status[sell.exchange]),
             )
         results.append(entry)
 

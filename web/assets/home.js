@@ -41,7 +41,8 @@
       card("Coins compared", compared.toLocaleString("en-US"), `Listed on 2+ exchanges with $${(data.settings.min_volume / 1000).toFixed(0)}K+ daily volume`),
       top
         ? card("Best spatial spread", `${CA.esc(top.base)} ${CA.pct(top.net_pct)}`,
-            `Buy on ${CA.esc(names[top.buy.exchange])}, sell on ${CA.esc(names[top.sell.exchange])} · after fees`, CA.signClass(top.net_pct))
+            `Buy on ${CA.esc(names[top.buy.exchange])}, sell on ${CA.esc(names[top.sell.exchange])} · after fees · ` +
+            (top.transfer && top.transfer.state === "open" ? "transfer open" : "transfer status unknown"), CA.signClass(top.net_pct))
         : card("Best spatial spread", "–", "No coin passes the filters"),
       tri
         ? card("Best triangular cycle", CA.pct(tri.cycle.net_pct, 3),

@@ -121,7 +121,7 @@ input[type="checkbox"] { accent-color: var(--green); }
 /* Tables */
 .table-wrap { overflow: auto; max-height: 72vh; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
-th, td { padding: 9px 14px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--border); }
+th, td { padding: 9px 11px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--border); }
 th:first-child, td:first-child { text-align: left; }
 td.left, th.left { text-align: left; }
 thead th {
@@ -147,6 +147,8 @@ tr.open .toggle { transform: rotate(90deg); }
 .tag.warn { background: var(--amber-soft); color: var(--amber); }
 .tag.buy { background: var(--green-soft); color: var(--green); }
 .tag.sell { background: var(--red-soft); color: var(--red); }
+.tag.ok { background: var(--green-soft); color: var(--green); }
+.tag.bad { background: var(--red-soft); color: var(--red); }
 tr.detail > td { padding: 0 14px 14px 38px; background: var(--panel-2); }
 .subtable { width: auto; min-width: 560px; font-size: 13px; background: var(--bg); border-radius: 8px; }
 .subtable th { position: static; background: transparent; }

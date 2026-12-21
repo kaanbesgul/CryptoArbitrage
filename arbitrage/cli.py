@@ -46,6 +46,14 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def transfer_text(route: dict | None) -> str:
+    if not route or route["state"] == "unknown":
+        return "?"
+    if route["state"] == "closed":
+        return "closed (" + route["reason"] + ")"
+    return "open " + ",".join(route["networks"][:3])
+
+
 def print_summary(result: dict, top: int) -> None:
     spatial, triangular = result["spatial"], result["triangular"]
     print(f"\nExchanges ({spatial['scan_seconds']}s):")
@@ -54,12 +62,12 @@ def print_summary(result: dict, top: int) -> None:
         print(f"  {s['name']:<10} {state}")
 
     print(f"\nSpatial arbitrage, COIN/{spatial['quote']}, after taker fees:")
-    print(f"  {'coin':<10} {'buy at':<10} {'ask':>14} {'sell at':<10} {'bid':>14} {'gross':>8} {'net':>8}")
+    print(f"  {'coin':<10} {'buy at':<10} {'ask':>14} {'sell at':<10} {'bid':>14} {'gross':>8} {'net':>8}  transfer")
     rows = [o for o in spatial["opportunities"] if o["net_pct"] is not None and not o["suspicious"]][:top]
     for o in rows:
         print(f"  {o['base']:<10} {o['buy']['exchange']:<10} {o['buy']['price']:>14.8g} "
               f"{o['sell']['exchange']:<10} {o['sell']['price']:>14.8g} "
-              f"{o['gross_pct']:>7.2f}% {o['net_pct']:>7.2f}%")
+              f"{o['gross_pct']:>7.2f}% {o['net_pct']:>7.2f}%  {transfer_text(o['transfer'])}")
     flagged = sum(o["suspicious"] for o in spatial["opportunities"])
     if flagged:
         print(f"  (+{flagged} suspicious spreads hidden: likely a ticker clash or closed withdrawals)")

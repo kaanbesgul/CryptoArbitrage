@@ -10,13 +10,20 @@ from .helpers import q
 
 
 class FakeClient:
-    def __init__(self, ex, quotes=None, error=None):
+    def __init__(self, ex, quotes=None, error=None, transfers=None):
         self.id, self.name, self.quotes, self.error = ex, ex.upper(), quotes or [], error
+        self.transfers = transfers      # last good status, like ExchangeClient
+        self.transfers_error = None
 
     def fetch_quotes(self):
         if self.error:
             raise self.error
         return self.quotes
+
+    def fetch_transfers(self):
+        if self.transfers_error:
+            raise self.transfers_error
+        return self.transfers
 
 
 def clients():
@@ -45,6 +52,32 @@ class ScannerTest(unittest.TestCase):
         self.assertIn("timeout", status["down"]["error"])
         self.assertEqual(result["spatial"]["opportunities"][0]["base"], "SOL")
         self.assertEqual([r["id"] for r in result["triangular"]["results"]], ["a", "b"])
+
+    def test_transfer_status_reaches_the_results(self):
+        fleet = clients()
+        fleet[0].transfers = {"SOL": {"dep": ["SOL"], "wd": ["SOL"]}}
+        fleet[1].transfers = {"SOL": {"dep": ["SOL"], "wd": ["SOL"]}}
+        scanner = Scanner(self.config, clients=fleet)
+        result = scanner.scan_once()
+        scanner.close()
+        sol = result["spatial"]["opportunities"][0]
+        self.assertEqual(sol["transfer"], {"state": "open", "networks": ["SOL"]})
+        status = {s["id"]: s["transfers"] for s in result["spatial"]["exchanges"]}
+        self.assertEqual(status, {"a": True, "b": True, "down": False})
+
+    def test_failing_transfer_status_does_not_drop_prices(self):
+        fleet = clients()
+        fleet[0].transfers = {"SOL": {"dep": ["SOL"], "wd": []}}
+        fleet[0].transfers_error = TimeoutError("slow")
+        scanner = Scanner(self.config, clients=fleet)
+        result = scanner.scan_once()
+        scanner.close()
+        self.assertTrue(result["spatial"]["exchanges"][0]["ok"])
+        sol = next(o for o in result["spatial"]["opportunities"] if o["base"] == "SOL")
+        # The last known status is still used: withdrawals are closed on "a",
+        # so the cheap buy there is skipped.
+        self.assertEqual(sol["prices"]["a"]["transfer"], {"dep": ["SOL"], "wd": []})
+        self.assertEqual(sol["buy"]["exchange"], "b")
 
     def test_writes_json_for_the_page(self):
         scanner = Scanner(self.config, clients=clients())

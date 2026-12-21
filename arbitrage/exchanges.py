@@ -9,6 +9,7 @@ import time
 from typing import Callable, Mapping
 
 from .models import Quote
+from .transfers import parse_currencies
 
 log = logging.getLogger(__name__)
 
@@ -82,6 +83,7 @@ class ExchangeClient:
         fee_override: float | None = None,
         timeout_ms: int = 15_000,
         markets_ttl: float = 3600.0,
+        transfers_ttl: float = 300.0,
         factory: Callable[[dict], object] | None = None,
     ):
         if factory is None:
@@ -104,6 +106,11 @@ class ExchangeClient:
         })
         self.markets: dict[str, dict] = {}
         self._loaded_at = 0.0
+        # Deposit/withdrawal status: None until known, False if the exchange doesn't publish it.
+        self.transfers_ttl = transfers_ttl
+        self.transfers: dict[str, dict] | None = None
+        self.transfers_published: bool | None = None
+        self._transfers_at = -transfers_ttl
 
     @property
     def default_fee(self) -> float:
@@ -121,6 +128,27 @@ class ExchangeClient:
         }
         self._loaded_at = time.monotonic()
         log.info("%s: %d spot markets", self.name, len(self.markets))
+
+    def fetch_transfers(self) -> dict[str, dict] | None:
+        """{coin: {"dep": [...networks], "wd": [...]}}, refreshed every `transfers_ttl` seconds.
+
+        Returns None when the exchange doesn't publish the status without an API key.
+        On an error the last known status is kept and the error is raised.
+        """
+        if self.transfers_published is False:
+            return None
+        if time.monotonic() - self._transfers_at < self.transfers_ttl:
+            return self.transfers
+        self._transfers_at = time.monotonic()  # also after an error: retry next period, not every scan
+        parsed = parse_currencies(self.api.fetch_currencies())
+        if parsed is None:
+            if self.transfers_published is None:
+                self.transfers_published = False
+                log.info("%s: no public deposit/withdrawal status", self.name)
+            return self.transfers  # a published exchange returning nothing once: keep the last status
+        self.transfers_published = True
+        self.transfers = parsed
+        return parsed
 
     def fetch_quotes(self) -> list[Quote]:
         self.ensure_markets()
