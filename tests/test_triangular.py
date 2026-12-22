@@ -1,6 +1,7 @@
 import unittest
+from dataclasses import replace
 
-from arbitrage.triangular import best_leg, find_triangles, usd_prices
+from arbitrage.triangular import best_leg, breakeven_fee, find_triangles, usd_prices
 
 from .helpers import q
 
@@ -30,6 +31,44 @@ class FindTrianglesTest(unittest.TestCase):
         # The reverse cycle loses money and is ranked below.
         self.assertEqual(cycles[1]["route"], ["USDT", "ETH", "BTC", "USDT"])
         self.assertLess(cycles[1]["net_pct"], 0)
+
+    def test_breakeven_fee(self):
+        cycles, _ = find_triangles(mispriced_exchange())
+        best, reverse = cycles
+        gross = 2_600 / (50_000 * 0.0506)
+        fee = best["breakeven_fee_pct"] / 100
+        self.assertAlmostEqual(gross * (1 - fee) ** 3, 1.0)       # exactly break-even at that fee
+        self.assertGreater(fee, FEE)                               # so 0.1 % still makes money
+        self.assertIsNone(reverse["breakeven_fee_pct"])            # loses money even without fees
+        self.assertAlmostEqual(1.003 * (1 - breakeven_fee(1.003)) ** 3, 1.0)
+
+    def test_legs_carry_both_sides_and_maker_fee(self):
+        leg = find_triangles(mispriced_exchange())[0][0]["legs"][0]
+        self.assertEqual((leg["bid"], leg["ask"], leg["price"]), (49_990, 50_000, 50_000))
+        self.assertEqual(leg["maker_fee"], FEE)  # helper quotes have no maker fee: taker is used
+
+    def test_ranked_before_fees(self):
+        quotes = mispriced_exchange()
+        # A pricier fee on one leg must not change the order: the page applies its own fee.
+        quotes[2] = q("x", "ETH", "BTC", 0.0505, 0.0506, volume=100, fee=0.01)
+        cycles, _ = find_triangles(quotes)
+        self.assertEqual(cycles[0]["route"], ["USDT", "BTC", "ETH", "USDT"])
+        self.assertGreaterEqual(cycles[0]["gross_pct"], cycles[1]["gross_pct"])
+
+    def test_keeps_best_after_fees_beyond_top_before_fees(self):
+        # The +2.8 % triangle pays 1 % per trade, so it loses money after fees.
+        quotes = [replace(quote, fee=0.01) for quote in mispriced_exchange()] + [
+            # A second, fee-free triangle with a smaller gap: USDC → SOL → USDT → USDC.
+            q("x", "SOL", "USDC", 99.99, 100.0, volume=1e7, fee=0.0),
+            q("x", "SOL", "USDT", 100.05, 100.06, volume=1e7, fee=0.0),
+            q("x", "USDT", "USDC", 0.9999, 1.0, volume=1e7, fee=0.0),
+        ]
+        cycles, _ = find_triangles(quotes, top=1)
+        routes = [c["route"] for c in cycles]
+        self.assertEqual(routes[0], ["USDT", "BTC", "ETH", "USDT"])          # best before fees
+        best_net = max(cycles, key=lambda c: c["net_pct"])
+        self.assertIn("SOL", best_net["route"])                               # best after fees
+        self.assertEqual(len(cycles), 2)
 
     def test_volume_of_btc_quoted_market_is_converted_to_usd(self):
         best = find_triangles(mispriced_exchange())[0][0]

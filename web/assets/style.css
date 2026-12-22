@@ -91,15 +91,17 @@ p { margin: 0 0 14px; }
 .notice code, .prose code { font-family: var(--mono); background: var(--panel-2); padding: 2px 6px; border-radius: 6px; color: var(--text); }
 
 /* Controls */
+[hidden] { display: none !important; }
 .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 14px; }
 .controls label { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
-input[type="search"], select {
+input[type="search"], input[type="number"], select {
   background: var(--panel); color: var(--text);
   border: 1px solid var(--border); border-radius: 8px;
   padding: 7px 10px; font: inherit; font-size: 14px;
 }
 input[type="search"] { width: 190px; }
-input[type="search"]:focus, select:focus { outline: 2px solid rgba(47, 210, 122, 0.5); outline-offset: 1px; }
+input[type="number"] { width: 84px; }
+input[type="search"]:focus, input[type="number"]:focus, select:focus { outline: 2px solid rgba(47, 210, 122, 0.5); outline-offset: 1px; }
 input[type="checkbox"] { accent-color: var(--green); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 .chip {
@@ -158,6 +160,7 @@ tr.detail > td { padding: 0 14px 14px 38px; background: var(--panel-2); }
 .route .arrow { color: var(--muted); font-weight: 400; }
 .legs { font-size: 13px; color: var(--muted); line-height: 1.5; }
 .legs b { color: var(--text); font-weight: 600; }
+.legs .fee { font-size: 11px; color: var(--muted); opacity: 0.8; }
 
 /* Home */
 .hero { padding: 40px 0 20px; max-width: 820px; }

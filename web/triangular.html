@@ -25,7 +25,8 @@
       <summary>Be careful</summary>
       <ul>
         <li>Prices change in seconds and trading bots compete for every gap. A cycle shown here may be gone before you finish the first trade.</li>
-        <li>Every cycle already pays three standard taker fees. If you pay less (BNB discount on Binance, VIP levels), your real result is a little better than shown.</li>
+        <li>Every cycle pays a fee three times. Pick <b>Fees → My fee per trade</b> to see the result with your own fee level (BNB discount, VIP, zero-fee pairs).</li>
+        <li><b>Break-even fee</b> is the highest fee per trade, the same on all three, at which the cycle still doesn't lose money. If your fee is below it, the cycle is profitable for you.</li>
         <li>Only markets with at least <span id="minVolNote">$50K</span> of 24h volume are used. Your order size still matters: the best price only holds for a small amount.</li>
       </ul>
     </details>
@@ -45,8 +46,19 @@
             <option value="0.2">0.2%</option>
           </select>
         </label>
+        <label>Fees
+          <select id="feeMode">
+            <option value="standard">Exchange taker fee</option>
+            <option value="custom">My fee per trade</option>
+            <option value="maker">First trade as maker</option>
+          </select>
+        </label>
+        <label id="customFeeLabel" hidden><input id="customFee" type="number" min="0" max="5" step="0.005" aria-label="Fee per trade in percent"> % per trade</label>
         <label><input id="hideSuspicious" type="checkbox"> Hide suspicious cycles</label>
       </div>
+      <p id="makerNote" class="callout" hidden>
+        <b>First trade as maker:</b> you place a limit order at the best price on your side (buy at the bid, sell at the ask) and pay the maker fee. The other two trades are taker. This is the best case: your order may wait to fill, and the other prices can move in the meantime.
+      </p>
       <p id="summary" class="summary"></p>
       <div class="table-wrap">
         <table>
@@ -56,6 +68,7 @@
               <th class="left">Route</th>
               <th class="left">Trades</th>
               <th>Before fees</th>
+              <th title="Highest fee per trade, the same on all three, at which the cycle still breaks even">Break-even fee</th>
               <th>Net after fees</th>
               <th title="24h volume of the thinnest of the three markets">Weakest leg volume</th>
             </tr>

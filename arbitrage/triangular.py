@@ -65,15 +65,26 @@ def evaluate_cycle(markets, path: tuple[str, ...], volume_usd) -> dict | None:
         legs.append({
             "from": frm, "to": to, "market": q.symbol, "side": side,
             "price": q.ask if side == "buy" else q.bid,
-            "fee": q.fee, "volume_usd": round(volume_usd(q)),
+            "bid": q.bid, "ask": q.ask,
+            "fee": q.fee, "maker_fee": q.fee if q.maker_fee is None else q.maker_fee,
+            "volume_usd": round(volume_usd(q)),
         })
     return {
         "route": list(path) + [path[0]],
         "legs": legs,
         "gross_pct": (gross - 1) * 100,
         "net_pct": (net - 1) * 100,
+        "breakeven_fee_pct": breakeven_fee(gross) * 100 if gross > 1 else None,
         "min_volume_usd": min(leg["volume_usd"] for leg in legs),
     }
+
+
+def breakeven_fee(gross_rate: float, legs: int = 3) -> float:
+    """Highest fee per leg (same on every leg) at which the cycle still breaks even.
+
+    gross_rate × (1 − f)^legs = 1  →  f = 1 − gross_rate^(−1/legs)
+    """
+    return 1 - gross_rate ** (-1 / legs)
 
 
 def find_triangles(
@@ -85,7 +96,10 @@ def find_triangles(
     """Best three-trade cycles on one exchange.
 
     Only markets with at least `min_volume` USD of 24h volume are used.
-    Returns (top cycles sorted by net profit, number of cycles checked).
+    Returns (best cycles sorted by profit before fees, number of cycles checked).
+    Kept are the `top` best before fees (the page lets you apply your own fee)
+    plus the `top` best after the exchange's fees (zero-fee pairs can rank there
+    with a smaller gap), so up to 2 × `top` cycles.
     Cycles above `suspicious_pct` are flagged: on a liquid exchange that
     usually means a stale or halted market.
     """
@@ -119,5 +133,7 @@ def find_triangles(
                         cycle["suspicious"] = cycle["net_pct"] > suspicious_pct
                         cycles.append(cycle)
 
-    cycles.sort(key=lambda cycle: -cycle["net_pct"])
-    return cycles[:top], checked
+    by_gross = sorted(cycles, key=lambda cycle: (-cycle["gross_pct"], -cycle["net_pct"]))
+    by_net = sorted(cycles, key=lambda cycle: -cycle["net_pct"])
+    keep = {id(cycle) for cycle in by_gross[:top] + by_net[:top]}
+    return [cycle for cycle in by_gross if id(cycle) in keep], checked

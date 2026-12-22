@@ -25,6 +25,21 @@ class NormalizeTest(unittest.TestCase):
         self.assertAlmostEqual(quotes["ETH/USDT"].volume_quote, 1000 * 10.05)  # from base volume
         self.assertEqual(quotes["ETH/USDT"].bid, 10.0)
 
+    def test_zero_fee_market_stays_zero(self):
+        markets = {"BTC/USDC": {"base": "BTC", "quote": "USDC", "taker": 0.0, "maker": 0.0}}
+        tickers = {"BTC/USDC": {"bid": 100.0, "ask": 100.1, "quoteVolume": 1e6}}
+        (quote,) = normalize_tickers("x", markets, tickers, default_fee=0.002)
+        self.assertEqual((quote.fee, quote.maker_fee), (0.0, 0.0))
+
+    def test_maker_fee_from_market_exchange_or_taker(self):
+        quotes = {q.symbol: q for q in normalize_tickers(
+            "x", {**MARKETS, "BTC/USDT": {**MARKETS["BTC/USDT"], "maker": 0.0002}},
+            TICKERS, default_fee=0.002, default_maker_fee=0.0005)}
+        self.assertEqual(quotes["BTC/USDT"].maker_fee, 0.0002)   # market's own
+        self.assertEqual(quotes["ETH/USDT"].maker_fee, 0.0005)   # exchange default
+        (only,) = normalize_tickers("x", {"ETH/USDT": MARKETS["ETH/USDT"]}, TICKERS, default_fee=0.002)
+        self.assertEqual(only.maker_fee, 0.002)                   # nothing known: same as taker
+
     def test_fee_override_wins(self):
         quotes = normalize_tickers("x", MARKETS, TICKERS, fee_override=0.0)
         self.assertTrue(all(q.fee == 0.0 for q in quotes))

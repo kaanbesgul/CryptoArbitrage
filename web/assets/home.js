@@ -16,8 +16,9 @@
       const data = await res.json();
       let best = null;
       for (const r of data.results) {
-        const c = r.cycles.find((x) => !x.suspicious);
-        if (c && (!best || c.net_pct > best.cycle.net_pct)) best = { name: r.name, cycle: c };
+        for (const c of r.cycles) {
+          if (!c.suspicious && (!best || c.net_pct > best.cycle.net_pct)) best = { name: r.name, cycle: c };
+        }
       }
       return best;
     } catch (_) {

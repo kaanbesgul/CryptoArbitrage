@@ -51,6 +51,17 @@ Spatial:  brüt = satış borsasının bid'i / alış borsasının ask'i − 1
 - Fiyatı diğer borsaların medyanından %25'ten fazla sapan borsa, büyük ihtimalle aynı sembolü kullanan farklı bir token olduğu için dışarıda bırakılır.
 - %15'in üzerindeki spatial farkları ve %3'ün üzerindeki üçgen kârları "şüpheli" olarak işaretlenir. Bu kadar büyük farklar genelde çekimlerin kapalı olduğunu ya da piyasanın durduğunu gösterir.
 
+## Üçgen arbitrajda komisyon
+
+Üçgen döngüsünde üç işlem yapılır ve her birinde komisyon ödenir. Komisyonsuz fark çoğu zaman %0.01–0.3 arasındadır, yani sonucu asıl belirleyen senin ödediğin komisyondur.
+
+- **Break-even fee** sütunu: Üç işlemde de aynı komisyonu ödediğinde döngünün zarar etmediği en yüksek komisyon. Formül: `1 − (komisyonsuz kur)^(−1/3)`. Senin komisyonun bunun altındaysa döngü kârlıdır. Komisyonsuz bile zarar eden döngülerde "never" yazar.
+- **Fees** seçicisi:
+  - **Exchange taker fee:** Borsanın her market için açıkladığı taker komisyonu. Varsayılan budur. Komisyonsuz marketler (örneğin MEXC'deki bazı USDC çiftleri) %0 olarak sayılır.
+  - **My fee per trade:** Kendi komisyonunu yazarsın (BNB indirimi, VIP seviyesi). Seçimin tarayıcıda saklanır.
+  - **First trade as maker:** İlk işlem kendi tarafındaki en iyi fiyattan limit emirle (alışta bid, satışta ask) maker komisyonuyla, diğer ikisi taker olarak hesaplanır. Bu en iyimser senaryodur: emir hemen dolmayabilir ve o sırada diğer fiyatlar değişebilir.
+- Tarayıcı her borsa için komisyonsuz farka göre en iyi 50 döngüyü ve borsanın komisyonuyla en iyi 50 döngüyü saklar. Sayfa sıralamayı seçtiğin komisyona göre yeniden yapar.
+
 ## Transfer durumu (yatırma / çekme)
 
 Spatial tablosundaki **Transfer** sütunu, coinin alış borsasından çekilip satış borsasına yatırılıp yatırılamayacağını gösterir:

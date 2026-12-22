@@ -74,10 +74,12 @@ def print_summary(result: dict, top: int) -> None:
 
     print("\nTriangular arbitrage, best cycle per exchange, after 3 taker fees:")
     for ex in triangular["results"]:
-        best = next((c for c in ex["cycles"] if not c["suspicious"]), None)
+        best = max((c for c in ex["cycles"] if not c["suspicious"]), key=lambda c: c["net_pct"], default=None)
         if best:
             route = " -> ".join(best["route"])
-            print(f"  {ex['name']:<10} {route:<36} net {best['net_pct']:>7.3f}%  ({ex['checked']} cycles checked)")
+            breakeven = best["breakeven_fee_pct"]
+            limit = f"profitable below {breakeven:.4f}% fee per leg" if breakeven else "loses money at any fee"
+            print(f"  {ex['name']:<10} {route:<36} net {best['net_pct']:>7.3f}%  {limit}  ({ex['checked']} cycles checked)")
         else:
             print(f"  {ex['name']:<10} no cycle found")
     print()

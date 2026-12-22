@@ -23,6 +23,7 @@ class Quote:
     ask: float           # best price someone sells the base for right now
     volume_quote: float  # 24h traded volume, in the quote currency
     fee: float           # taker fee as a fraction (0.001 = 0.1 %)
+    maker_fee: float | None = None  # fee for a limit order that rests in the book
 
     @property
     def mid(self) -> float:

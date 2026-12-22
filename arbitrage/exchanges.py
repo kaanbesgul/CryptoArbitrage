@@ -38,12 +38,26 @@ def _number(value) -> float | None:
     return number if number > 0 else None
 
 
+def _fee(value) -> float | None:
+    """A fee as a fraction. Unlike prices, 0 is valid: some markets are fee-free."""
+    try:
+        fee = float(value)
+    except (TypeError, ValueError):
+        return None
+    return fee if fee >= 0 else None
+
+
+def _first(*values):
+    return next((v for v in values if v is not None), None)
+
+
 def normalize_tickers(
     exchange: str,
     markets: Mapping[str, dict],
     tickers: Mapping[str, dict],
     default_fee: float = DEFAULT_TAKER_FEE,
     fee_override: float | None = None,
+    default_maker_fee: float | None = None,
 ) -> list[Quote]:
     """Turn ccxt markets + tickers into Quote objects.
 
@@ -62,14 +76,12 @@ def normalize_tickers(
         if volume is None:
             base_volume = _number(ticker.get("baseVolume")) or 0.0
             volume = base_volume * (_number(ticker.get("last")) or (bid + ask) / 2)
-        if fee_override is not None:
-            fee = fee_override
-        else:
-            fee = _number(market.get("taker")) or default_fee
+        fee = _first(fee_override, _fee(market.get("taker")), default_fee)
+        maker_fee = _first(_fee(market.get("maker")), default_maker_fee, fee)
         quotes.append(Quote(
             exchange=exchange, symbol=symbol,
             base=market["base"], quote=market["quote"],
-            bid=bid, ask=ask, volume_quote=volume, fee=fee,
+            bid=bid, ask=ask, volume_quote=volume, fee=fee, maker_fee=maker_fee,
         ))
     return quotes
 
@@ -115,7 +127,12 @@ class ExchangeClient:
     @property
     def default_fee(self) -> float:
         fees = getattr(self.api, "fees", None) or {}
-        return _number(fees.get("trading", {}).get("taker")) or DEFAULT_TAKER_FEE
+        return _first(_fee(fees.get("trading", {}).get("taker")), DEFAULT_TAKER_FEE)
+
+    @property
+    def default_maker_fee(self) -> float | None:
+        fees = getattr(self.api, "fees", None) or {}
+        return _fee(fees.get("trading", {}).get("maker"))
 
     def ensure_markets(self) -> None:
         stale = time.monotonic() - self._loaded_at > self.markets_ttl
@@ -153,4 +170,6 @@ class ExchangeClient:
     def fetch_quotes(self) -> list[Quote]:
         self.ensure_markets()
         tickers = self.api.fetch_tickers()
-        return normalize_tickers(self.id, self.markets, tickers, self.default_fee, self.fee_override)
+        return normalize_tickers(
+            self.id, self.markets, tickers, self.default_fee, self.fee_override, self.default_maker_fee,
+        )
