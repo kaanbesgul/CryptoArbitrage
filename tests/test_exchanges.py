@@ -40,6 +40,27 @@ class NormalizeTest(unittest.TestCase):
         (only,) = normalize_tickers("x", {"ETH/USDT": MARKETS["ETH/USDT"]}, TICKERS, default_fee=0.002)
         self.assertEqual(only.maker_fee, 0.002)                   # nothing known: same as taker
 
+    def test_published_fees_replace_outdated_ones(self):
+        markets = {
+            "BTC/USDT": {"base": "BTC", "quote": "USDT", "taker": 0.0009, "maker": 0.0005},
+            "USDT/TRY": {"base": "USDT", "quote": "TRY", "taker": 0.0009, "maker": 0.0005},
+        }
+        tickers = {s: {"bid": 10.0, "ask": 10.1, "quoteVolume": 1e6} for s in markets}
+        quotes = {q.symbol: q for q in normalize_tickers("btcturk", markets, tickers)}
+        self.assertEqual((quotes["BTC/USDT"].fee, quotes["BTC/USDT"].maker_fee), (0.0014, 0.0010))
+        self.assertEqual((quotes["USDT/TRY"].fee, quotes["USDT/TRY"].maker_fee), (0.0024, 0.0012))
+        overridden = normalize_tickers("btcturk", markets, tickers, fee_override=0.0005)
+        self.assertTrue(all(q.fee == 0.0005 for q in overridden))
+
+    def test_okx_stock_tokens_are_marked(self):
+        markets = {
+            "XNFLX/USDT": {"base": "XNFLX", "quote": "USDT", "info": {"instCategory": "3"}},
+            "XRP/USDT": {"base": "XRP", "quote": "USDT", "info": {"instCategory": "1"}},
+        }
+        tickers = {s: {"bid": 1.0, "ask": 1.01, "quoteVolume": 1e6} for s in markets}
+        marked = {q.base: q.stock_token for q in normalize_tickers("okx", markets, tickers)}
+        self.assertEqual(marked, {"XNFLX": True, "XRP": False})
+
     def test_fee_override_wins(self):
         quotes = normalize_tickers("x", MARKETS, TICKERS, fee_override=0.0)
         self.assertTrue(all(q.fee == 0.0 for q in quotes))
@@ -80,6 +101,17 @@ class ClientTest(unittest.TestCase):
         self.assertEqual([q.symbol for q in first], ["BTC/USDT"])
         self.assertEqual(first[0].fee, 0.0015)
         self.assertEqual(client.api.loads, 1)
+
+    def test_bid_ask_from_a_second_endpoint(self):
+        class SplitApi(FakeApi):
+            def fetch_tickers(self):
+                return {"BTC/USDT": {"bid": None, "ask": None, "quoteVolume": 5e6}}
+
+            def fetch_bids_asks(self):
+                return {"BTC/USDT": {"bid": 99.0, "ask": 100.0}, "NEW/USDT": {"bid": 1.0, "ask": 1.1}}
+
+        (quote,) = ExchangeClient("xt", factory=SplitApi).fetch_quotes()
+        self.assertEqual((quote.bid, quote.ask, quote.volume_quote), (99.0, 100.0, 5e6))
 
     def test_transfer_status_is_cached(self):
         client = ExchangeClient("fake", factory=FakeApi, transfers_ttl=300)

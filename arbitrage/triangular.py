@@ -16,7 +16,11 @@ PREFERRED_START = ("USDT", "USDC", "FDUSD", "BTC", "ETH", "BNB")
 
 
 def usd_prices(quotes: Iterable[Quote]) -> dict[str, float]:
-    """Approximate USD value of each asset, from its USDT (else other stablecoin) market."""
+    """Approximate USD value of each asset, from its USDT (else other stablecoin) market.
+
+    National currencies are often only listed the other way round (USDT/TRY), so
+    those markets are inverted.
+    """
     quotes = list(quotes)
     prices = {coin: 1.0 for coin in USD_STABLES}
     for preferred_only in (True, False):
@@ -26,6 +30,13 @@ def usd_prices(quotes: Iterable[Quote]) -> dict[str, float]:
             if preferred_only and q.quote != "USDT":
                 continue
             prices[q.base] = q.mid
+    for preferred_only in (True, False):
+        for q in quotes:
+            if q.quote in prices or q.base not in USD_STABLES:
+                continue
+            if preferred_only and q.base != "USDT":
+                continue
+            prices[q.quote] = 1 / q.mid
     return prices
 
 

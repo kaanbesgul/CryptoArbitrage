@@ -13,17 +13,31 @@ from .transfers import parse_currencies
 
 log = logging.getLogger(__name__)
 
-# Exchanges whose bulk ticker endpoint returns bid/ask for every spot market
-# in one request (checked December 2026).
+# Exchanges that return bid/ask for every spot market in one or two requests
+# (checked December 2026). Tried and left out: WEEX and BigONE (big reported
+# volume, almost empty order books), Coinbase, WhiteBIT, LBank and Toobit (no
+# bulk bid/ask through ccxt without an API key).
 DEFAULT_EXCHANGES = (
     "binance", "okx", "bybit", "kucoin", "gate", "htx",
     "bitget", "mexc", "bingx", "kraken", "bitfinex",
+    "xt", "cryptocom", "deepcoin", "btcturk",
 )
 
 DISPLAY_NAMES = {
     "binance": "Binance", "okx": "OKX", "bybit": "Bybit", "kucoin": "KuCoin",
     "gate": "Gate", "htx": "HTX", "bitget": "Bitget", "mexc": "MEXC",
     "bingx": "BingX", "kraken": "Kraken", "bitfinex": "Bitfinex",
+    "xt": "XT", "cryptocom": "Crypto.com", "deepcoin": "Deepcoin", "btcturk": "BtcTurk",
+}
+
+# These leave bid/ask out of the tickers and serve them from a second endpoint.
+SEPARATE_BID_ASK = frozenset({"xt"})
+
+# Entry-level (taker, maker) fees where ccxt's numbers are out of date, by quote
+# currency; "*" is every other quote.
+# BtcTurk: https://kripto.btcturk.com/en/help/fees (read December 2026, VAT included)
+PUBLISHED_FEES = {
+    "btcturk": {"TRY": (0.0024, 0.0012), "*": (0.0014, 0.0010)},
 }
 
 # Used when neither the market nor the exchange tells us its taker fee.
@@ -51,6 +65,11 @@ def _first(*values):
     return next((v for v in values if v is not None), None)
 
 
+def _is_stock_token(exchange: str, market: Mapping) -> bool:
+    """OKX marks tokenized shares (XNFLX, XTQQQ...) as instrument category 3."""
+    return exchange == "okx" and str((market.get("info") or {}).get("instCategory")) == "3"
+
+
 def normalize_tickers(
     exchange: str,
     markets: Mapping[str, dict],
@@ -76,12 +95,15 @@ def normalize_tickers(
         if volume is None:
             base_volume = _number(ticker.get("baseVolume")) or 0.0
             volume = base_volume * (_number(ticker.get("last")) or (bid + ask) / 2)
-        fee = _first(fee_override, _fee(market.get("taker")), default_fee)
-        maker_fee = _first(_fee(market.get("maker")), default_maker_fee, fee)
+        published = PUBLISHED_FEES.get(exchange, {})
+        taker, maker = published.get(market["quote"]) or published.get("*") or (None, None)
+        fee = _first(fee_override, taker, _fee(market.get("taker")), default_fee)
+        maker_fee = _first(maker, _fee(market.get("maker")), default_maker_fee, fee)
         quotes.append(Quote(
             exchange=exchange, symbol=symbol,
             base=market["base"], quote=market["quote"],
             bid=bid, ask=ask, volume_quote=volume, fee=fee, maker_fee=maker_fee,
+            stock_token=_is_stock_token(exchange, market),
         ))
     return quotes
 
@@ -170,6 +192,12 @@ class ExchangeClient:
     def fetch_quotes(self) -> list[Quote]:
         self.ensure_markets()
         tickers = self.api.fetch_tickers()
+        if self.id in SEPARATE_BID_ASK:
+            book = self.api.fetch_bids_asks()
+            tickers = {
+                symbol: {**ticker, "bid": book[symbol].get("bid"), "ask": book[symbol].get("ask")}
+                for symbol, ticker in tickers.items() if symbol in book
+            }
         return normalize_tickers(
             self.id, self.markets, tickers, self.default_fee, self.fee_override, self.default_maker_fee,
         )

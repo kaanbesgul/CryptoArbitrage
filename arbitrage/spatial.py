@@ -12,7 +12,7 @@ from collections import defaultdict
 from statistics import median
 from typing import Callable, Iterable, Mapping
 
-from .models import USD_STABLES, Quote
+from .models import USD_STABLES, Quote, is_leveraged_token
 from .transfers import transfer_route
 
 
@@ -83,9 +83,15 @@ def find_spatial(
     Coins whose best gross spread is above `suspicious_pct` are flagged: such
     gaps are almost always a ticker clash or closed withdrawals, not free money.
     """
+    quotes = list(quotes)
+    # OKX and Deepcoin use the same tickers for tokenized shares, but a token can
+    # stand for a different number of shares on each (XNFLX: 10x apart).
+    stock_tokens = {q.base for q in quotes if q.stock_token}
     by_base: dict[str, dict[str, Quote]] = defaultdict(dict)
     for q in quotes:
-        if q.quote == quote and q.base not in USD_STABLES and q.volume_quote >= list_min_volume:
+        if q.base in USD_STABLES or q.base in stock_tokens or is_leveraged_token(q.base):
+            continue
+        if q.quote == quote and q.volume_quote >= list_min_volume:
             by_base[q.base][q.exchange] = q
 
     results = []

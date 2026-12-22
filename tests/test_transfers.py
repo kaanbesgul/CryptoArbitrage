@@ -13,6 +13,8 @@ class NormalizeTest(unittest.TestCase):
         self.assertEqual(normalize_network("AVAXC-CHAIN"), "AVAXC")
         self.assertEqual(normalize_network("AVAXCCHAIN"), "AVAXC")
         self.assertEqual(normalize_network("sui"), "SUI")
+        self.assertEqual(normalize_network("Polygon POS"), "POLYGON")   # XT's spelling
+        self.assertEqual(normalize_network("The Open Network"), "TON")
         self.assertEqual(normalize_network("TRX"), "TRC20")
         self.assertEqual(normalize_network("ERC20"), "ERC20")
 

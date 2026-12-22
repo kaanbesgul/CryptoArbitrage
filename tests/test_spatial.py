@@ -1,4 +1,5 @@
 import unittest
+from dataclasses import replace
 
 from arbitrage.spatial import best_pair, find_spatial, mark_outliers, net_return
 
@@ -33,6 +34,19 @@ class FindSpatialTest(unittest.TestCase):
         # Same mid price everywhere: buying and selling costs the spread, so net < 0.
         result = find_spatial([q("a", "X", "USDT", 9.9, 10.1), q("b", "X", "USDT", 9.9, 10.1)])
         self.assertLess(result[0]["net_pct"], 0)
+
+    def test_leveraged_tokens_are_not_compared(self):
+        coins = ["BTC3L", "ETH5S", "1INCH", "SOL", "C3", "W3S"]
+        quotes = [q(ex, coin, "USDT", 1.0, 1.01) for ex in "ab" for coin in coins]
+        self.assertEqual({o["base"] for o in find_spatial(quotes)}, {"1INCH", "SOL", "C3", "W3S"})
+
+    def test_stock_tokens_are_not_compared(self):
+        quotes = [
+            replace(q("okx", "XEWY", "USDT", 125.2, 125.3), stock_token=True),
+            q("deepcoin", "XEWY", "USDT", 138.0, 138.1),   # same ticker, not marked there
+            q("okx", "XRP", "USDT", 1.0, 1.01), q("deepcoin", "XRP", "USDT", 1.0, 1.01),
+        ]
+        self.assertEqual([o["base"] for o in find_spatial(quotes)], ["XRP"])
 
     def test_low_volume_market_is_listed_but_not_used(self):
         result = find_spatial([

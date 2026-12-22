@@ -28,7 +28,7 @@ Ayarlar:
 
 | Seçenek | Varsayılan | Açıklama |
 |---|---|---|
-| `--exchanges` | binance,okx,bybit,kucoin,gate,htx,bitget,mexc,bingx,kraken,bitfinex | ccxt borsa kimlikleri, virgülle ayrılır |
+| `--exchanges` | binance,okx,bybit,kucoin,gate,htx,bitget,mexc,bingx,kraken,bitfinex,xt,cryptocom,deepcoin,btcturk | ccxt borsa kimlikleri, virgülle ayrılır |
 | `--min-volume` | 50000 | Bir marketin hesaba katılması için gereken 24 saatlik USD hacmi |
 | `--fee binance=0.00075` | borsanın standart taker ücreti | Kendi komisyon oranın (VIP, BNB indirimi). Birden fazla kez verilebilir |
 | `--interval` | 15 | İki tarama arasındaki saniye (`run` ve `serve`) |
@@ -49,7 +49,18 @@ Spatial:  brüt = satış borsasının bid'i / alış borsasının ask'i − 1
 - Çekim ve ağ ücretleri dahil değildir, çünkü coine ve seçilen ağa göre değişir.
 - 24 saatlik hacmi düşük marketler kullanılmaz.
 - Fiyatı diğer borsaların medyanından %25'ten fazla sapan borsa, büyük ihtimalle aynı sembolü kullanan farklı bir token olduğu için dışarıda bırakılır.
+- BTC3L, ETH5S gibi kaldıraçlı tokenlar ve OKX'in hisse tokenları (XNFLX, XTQQQ gibi) spatial tablosuna girmez. Aynı isim her borsada farklı bir ürün olabildiği için fiyatları karşılaştırılamaz.
 - %15'in üzerindeki spatial farkları ve %3'ün üzerindeki üçgen kârları "şüpheli" olarak işaretlenir. Bu kadar büyük farklar genelde çekimlerin kapalı olduğunu ya da piyasanın durduğunu gösterir.
+
+## Borsalar
+
+Varsayılan 15 borsa: Binance, OKX, Bybit, KuCoin, Gate, HTX, Bitget, MEXC, BingX, Kraken, Bitfinex, XT, Crypto.com, Deepcoin, BtcTurk.
+
+- **BtcTurk** komisyonları ccxt'de güncel olmadığı için [resmi tablodan](https://kripto.btcturk.com/en/help/fees) alınır (Aralık 2026, 1. seviye): USDT çiftleri %0.10 maker / %0.14 taker, TRY çiftleri %0.12 / %0.24. Değişirse `arbitrage/exchanges.py` içindeki `PUBLISHED_FEES` güncellenmelidir.
+- **XT** komisyonunu bildirmediği için varsayılan %0.2 kullanılır.
+- **Deepcoin** sadece USDT çiftleri listelediği için üçgen döngüsü yoktur.
+- **Denenip eklenmeyenler:** WEEX ve BigONE (hacim yüksek görünüyor ama birçok emir defteri neredeyse boş), Coinbase, WhiteBIT, LBank ve Toobit (ccxt ile API anahtarı olmadan toplu alış/satış fiyatı alınamıyor).
+- Kendi komisyonun farklıysa `--fee btcturk=0.001` gibi verebilirsin.
 
 ## Üçgen arbitrajda komisyon
 
@@ -72,8 +83,8 @@ Spatial tablosundaki **Transfer** sütunu, coinin alış borsasından çekilip s
 | ✗ closed | Taraflardan birinde kapalı. Bu çift en iyi fırsat olarak seçilmez |
 | ? unknown | Borsa durumu API anahtarı olmadan paylaşmıyor ya da iki borsanın ağ isimleri eşleşmiyor |
 
-- Durumu herkese açık veren borsalar: KuCoin, Gate, HTX, Bitget, Bitfinex. Durum 5 dakikada bir yenilenir.
-- Binance, OKX, Bybit, MEXC ve BingX bu bilgiyi sadece API anahtarıyla veriyor. Kraken hiç vermiyor. Bu borsalardan geçen rotalar "unknown" görünür.
+- Durumu herkese açık veren borsalar: KuCoin, Gate, HTX, Bitget, Bitfinex, XT. Durum 5 dakikada bir yenilenir.
+- Binance, OKX, Bybit, MEXC ve BingX bu bilgiyi sadece API anahtarıyla veriyor. Kraken, Crypto.com, Deepcoin ve BtcTurk için ccxt üzerinden durum gelmiyor. Bu borsalardan geçen rotalar "unknown" görünür.
 - Ağ isimleri borsadan borsaya farklı yazılıyor (`ARBONE` / `ARBITRUM`, `AVAXC-CHAIN` / `AVAXC` gibi). Yaygın olanlar `arbitrage/transfers.py` içinde eşleştiriliyor. Eşleşmeyen bir ağ "kapalı" değil "unknown" sayılır.
 - Sayfadaki filtre: **Any** her çifti gösterir. **Hide closed** varsayılandır ve kapalı rotaları atlar. **Open only** sadece transferi doğrulanmış rotaları gösterir.
 

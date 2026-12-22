@@ -108,6 +108,18 @@ class HelpersTest(unittest.TestCase):
         self.assertEqual(prices["BTC"], 50_000)
         self.assertEqual(prices["USDC"], 1.0)
 
+    def test_usd_price_of_national_currency_from_inverted_market(self):
+        prices = usd_prices([q("x", "USDT", "TRY", 39.9, 40.1), q("x", "BTC", "TRY", 2e6, 2e6)])
+        self.assertAlmostEqual(prices["TRY"], 1 / 40)
+
+    def test_cycle_through_national_currency_is_checked(self):
+        _, checked = find_triangles([
+            q("x", "USDT", "TRY", 39.9, 40.1, volume=1e9),
+            q("x", "BTC", "TRY", 1_999_000, 2_000_000, volume=1e9),
+            q("x", "BTC", "USDT", 49_990, 50_000, volume=1e9),
+        ])
+        self.assertEqual(checked, 2)
+
     def test_best_leg_sides(self):
         markets = {("BTC", "USDT"): q("x", "BTC", "USDT", 99, 100)}
         self.assertEqual(best_leg(markets, "USDT", "BTC")[2], "buy")

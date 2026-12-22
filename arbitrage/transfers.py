@@ -1,7 +1,7 @@
 """Deposit and withdrawal status: can a coin really move from one exchange to another?
 
 Only some exchanges publish this without an API key (checked December 2026):
-KuCoin, Gate, HTX, Bitget and Bitfinex. For the others the status is unknown.
+KuCoin, Gate, HTX, Bitget, Bitfinex and XT. For the others the status is unknown.
 
 A coin's status on one exchange looks like
     {"dep": ["BEP20", "TRC20"], "wd": ["TRC20"]}
@@ -22,9 +22,10 @@ NETWORK_ALIASES = {
     "BSC": "BEP20", "BNBSMARTCHAIN": "BEP20",
     "ARBONE": "ARBITRUM", "ARB": "ARBITRUM", "ARBITRUMONE": "ARBITRUM",
     "OP": "OPTIMISM",
-    "MATIC": "POLYGON", "POL": "POLYGON",
-    "AVAXCCHAIN": "AVAXC", "AVAXXCHAIN": "AVAXX",
-    "RIPPLE": "XRP",
+    "MATIC": "POLYGON", "POL": "POLYGON", "POLYGONPOS": "POLYGON",
+    "AVAX": "AVAXC", "AVAXCCHAIN": "AVAXC", "AVAXXCHAIN": "AVAXX",
+    "RIPPLE": "XRP", "XRPLEDGER": "XRP",
+    "THEOPENNETWORK": "TON",
     "SOLANA": "SOL",
     "POLKADOT": "DOT",
 }
