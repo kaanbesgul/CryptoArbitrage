@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Guide · Crypto Arbitrage</title>
+  <meta name="description" content="What to check before doing crypto arbitrage: types of arbitrage, fees, transfer times, volume and risk.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+  <script src="assets/common.js" defer></script>
+</head>
+<body>
+  <header id="site-header"></header>
+  <main class="prose">
+    <h1>General information</h1>
+    <p>Crypto arbitrage is an opportunity to make a profit with relatively low risk, but it is never easy. Many things decide whether a trade works: time, exchange fees, the market situation, your risk tolerance, the volume of the market you trade and the type of arbitrage you do.</p>
+
+    <h2>Three types of arbitrage</h2>
+    <ol>
+      <li><b>Spatial arbitrage:</b> buy a coin on one exchange and sell it on another exchange quickly. See the <a href="spatial.html">spatial table</a>.</li>
+      <li><b>Convergence arbitrage:</b> buy a coin on one exchange and sell it short on another until the prices meet.</li>
+      <li><b>Triangular arbitrage:</b> trade through three pairs on the same exchange. For example, starting with USDT you buy BTC, use the BTC to buy ETH and sell the ETH back to USDT. If the three prices don't line up, you end with more USDT than you started with. See the <a href="triangular.html">triangular table</a>.</li>
+    </ol>
+
+    <h2>What to consider</h2>
+    <ul>
+      <li><b>Time:</b> an exchange or network with slow transfers can cause a lot of trouble. Avoid small and unsafe exchanges.</li>
+      <li><b>Exchange fees:</b> arbitrage profits are small, so fees decide whether a trade is worth it. This site takes each exchange's standard taker fee off. If you pay less (VIP level, paying fees in the exchange's token), the real profit is a little higher.</li>
+      <li><b>Risk perception:</b> crypto is very speculative and markets can crash. The risk an investor with 1 million dollars takes is very different from one with a thousand. Think twice about every trade and try with small amounts first.</li>
+      <li><b>Trading volume:</b> always look at the volume of the market. Otherwise you may not be able to sell the coin you bought, which happens mostly on small exchanges and small coins.</li>
+    </ul>
+
+    <h2>Be careful</h2>
+    <ul>
+      <li>In spatial arbitrage, when you move your money to another exchange, watch the <b>transfer time and network fee</b>. TRC20, BEP20 and Solana are usually cheap and fast, which suits small, frequent transfers.</li>
+      <li>Always make sure <b>both exchanges have deposits and withdrawals open</b> for the coin. A large gap often means one of them is closed.</li>
+      <li>Check that it is <b>the same token</b>. Two unrelated projects can use the same ticker on different exchanges. The site flags prices that are far from the others, but it can't be sure.</li>
+      <li>In triangular arbitrage, prices change very quickly. You have to be fast, and bots are faster.</li>
+      <li>In triangular arbitrage you trade three times, so you pay the fee three times. At a 0.1 % fee that is about 0.3 % before you make anything.</li>
+    </ul>
+
+    <h2>How this site calculates</h2>
+    <ul>
+      <li>Prices come from each exchange's public API every 15 seconds or so. No account or API key is used.</li>
+      <li><b>Spread</b> = (best bid − best ask) ÷ best ask. You buy at the ask on one exchange and sell at the bid on another.</li>
+      <li><b>Net</b> = the same after paying the taker fee on both trades: bid × (1 − fee<sub>buy</sub>) × (1 − fee<sub>sell</sub>) ÷ ask − 1.</li>
+      <li>Withdrawal and network fees and price changes during the transfer are <b>not</b> included.</li>
+    </ul>
+  </main>
+  <footer id="site-footer"></footer>
+</body>
+</html>

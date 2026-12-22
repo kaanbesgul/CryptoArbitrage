@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Triangular Arbitrage · Crypto Arbitrage</title>
+  <meta name="description" content="Three-trade arbitrage cycles inside one exchange, on 15 exchanges, with bid/ask prices and taker fees included.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+  <script src="assets/common.js" defer></script>
+  <script src="assets/triangular.js" defer></script>
+</head>
+<body>
+  <header id="site-header"></header>
+  <main>
+    <div class="page-head">
+      <div>
+        <h1>Triangular arbitrage</h1>
+        <p class="muted">Three trades on one exchange that end in the coin you started with, for example USDT → BTC → ETH → USDT. No transfer between exchanges, but you pay the taker fee three times.</p>
+      </div>
+      <span id="status" class="status"><span class="dot"></span><span>Loading…</span></span>
+    </div>
+
+    <details class="callout" open>
+      <summary>Be careful</summary>
+      <ul>
+        <li>Prices change in seconds and trading bots compete for every gap. A cycle shown here may be gone before you finish the first trade.</li>
+        <li>Every cycle pays a fee three times. Pick <b>Fees → My fee per trade</b> to see the result with your own fee level (BNB discount, VIP, zero-fee pairs).</li>
+        <li><b>Break-even fee</b> is the highest fee per trade, the same on all three, at which the cycle still doesn't lose money. If your fee is below it, the cycle is profitable for you.</li>
+        <li>Only markets with at least <span id="minVolNote">$50K</span> of 24h volume are used. Your order size still matters: the best price only holds for a small amount.</li>
+      </ul>
+    </details>
+
+    <div id="empty"><div class="notice">Loading prices…</div></div>
+
+    <div id="content" hidden>
+      <div id="tabs" class="chips" aria-label="Exchange"></div>
+      <div class="controls">
+        <input id="search" type="search" placeholder="Coin, e.g. ETH" aria-label="Search a coin" autocomplete="off">
+        <label>Min net profit
+          <select id="minNet">
+            <option value="-1000">Any</option>
+            <option value="-0.5">-0.5%</option>
+            <option value="-0.2">-0.2%</option>
+            <option value="0">0%</option>
+            <option value="0.2">0.2%</option>
+          </select>
+        </label>
+        <label>Fees
+          <select id="feeMode">
+            <option value="standard">Exchange taker fee</option>
+            <option value="custom">My fee per trade</option>
+            <option value="maker">First trade as maker</option>
+          </select>
+        </label>
+        <label id="customFeeLabel" hidden><input id="customFee" type="number" min="0" max="5" step="0.005" aria-label="Fee per trade in percent"> % per trade</label>
+        <label><input id="hideSuspicious" type="checkbox"> Hide suspicious cycles</label>
+      </div>
+      <p id="makerNote" class="callout" hidden>
+        <b>First trade as maker:</b> you place a limit order at the best price on your side (buy at the bid, sell at the ask) and pay the maker fee. The other two trades are taker. This is the best case: your order may wait to fill, and the other prices can move in the meantime.
+      </p>
+      <p id="summary" class="summary"></p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th class="left">Route</th>
+              <th class="left">Trades</th>
+              <th>Before fees</th>
+              <th title="Highest fee per trade, the same on all three, at which the cycle still breaks even">Break-even fee</th>
+              <th>Net after fees</th>
+              <th title="24h volume of the thinnest of the three markets">Weakest leg volume</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+  <footer id="site-footer"></footer>
+</body>
+</html>
